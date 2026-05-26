@@ -10,7 +10,7 @@ const testPhase3 = async () => {
     console.log('Step 1: Registering user...');
     const userResponse = await axios.post(`${API_URL}/auth/register`, {
       name: 'Jane Smith',
-      email: 'jane@example.com',
+      email: `jane-${Date.now()}@example.com`, // Use unique email to avoid conflicts
       password: 'password123',
       phone: '9876543210',
       longitude: 77.2273,
@@ -123,7 +123,7 @@ const testPhase3 = async () => {
     // Test 7: Get items by owner
     console.log('Step 7: Getting items by owner...');
     const ownerItemsResponse = await axios.get(
-      `${API_URL}/items/owner/${userResponse.data.user.id}`
+      `${API_URL}/items/owner/${userResponse.data.user._id}`
     );
     console.log('✅ Owner items fetched:', ownerItemsResponse.data.length, '\n');
 

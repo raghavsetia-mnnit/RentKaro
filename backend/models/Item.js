@@ -28,6 +28,7 @@ const itemSchema = new mongoose.Schema({
     publicId: String // for Cloudinary deletion
   }],
   // GeoJSON Point format for geospatial queries
+  // If isCustomLocation is false, inherits owner's location
   location: {
     type: {
       type: String,
@@ -36,15 +37,20 @@ const itemSchema = new mongoose.Schema({
     },
     coordinates: {
       type: [Number], // [longitude, latitude]
-      required: true
+      default: null
     },
     address: {
       type: String,
-      required: true
+      default: null
     },
     city: String,
     state: String,
     zipcode: String
+  },
+  // Flag to indicate if item has custom location or uses owner's location
+  isCustomLocation: {
+    type: Boolean,
+    default: false
   },
   condition: {
     type: String,
@@ -85,6 +91,38 @@ itemSchema.index({ 'location': '2dsphere' });
 // Index for category and other common queries
 itemSchema.index({ category: 1, createdAt: -1 });
 itemSchema.index({ owner: 1 });
+
+// Pre-save middleware to handle location inheritance
+itemSchema.pre('save', async function(next) {
+  try {
+    // If not a custom location, fetch owner's location
+    if (!this.isCustomLocation && this.owner) {
+      const User = mongoose.model('User');
+      const owner = await User.findById(this.owner).select('location');
+      if (owner && owner.location) {
+        this.location.coordinates = owner.location.coordinates;
+        this.location.address = owner.location.address;
+        this.location.city = owner.location.city;
+        this.location.state = owner.location.state;
+        this.location.zipcode = owner.location.zipcode;
+      }
+    }
+    next();
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Method to get effective location (custom or owner's)
+itemSchema.methods.getEffectiveLocation = async function() {
+  if (this.isCustomLocation) {
+    return this.location;
+  }
+  // If not custom, fetch owner's location
+  const User = mongoose.model('User');
+  const owner = await User.findById(this.owner).select('location');
+  return owner ? owner.location : this.location;
+};
 
 const Item = mongoose.model('Item', itemSchema);
 export default Item;

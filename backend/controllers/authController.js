@@ -51,11 +51,14 @@ export const register = async (req, res) => {
       message: 'User registered successfully',
       token,
       user: {
-        id: newUser._id,
+        _id: newUser._id,
         name: newUser.name,
         email: newUser.email,
         phone: newUser.phone,
-        location: newUser.location
+        location: newUser.location,
+        rating: newUser.rating,
+        reviewCount: newUser.reviewCount,
+        joinedDate: newUser.createdAt
       }
     });
   } catch (error) {
@@ -93,13 +96,15 @@ export const login = async (req, res) => {
       message: 'Login successful',
       token,
       user: {
-        id: user._id,
+        _id: user._id,
         name: user.name,
         email: user.email,
         phone: user.phone,
         location: user.location,
         avatar: user.avatar,
-        rating: user.rating
+        rating: user.rating,
+        reviewCount: user.reviewCount,
+        joinedDate: user.createdAt
       }
     });
   } catch (error) {

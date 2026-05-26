@@ -10,7 +10,7 @@ export const createItem = async (req, res) => {
       return res.status(400).json({ errors: errors.array() });
     }
 
-    const { title, description, category, pricePerDay, condition, longitude, latitude, address, city, state, zipcode } = req.body;
+    const { title, description, category, pricePerDay, condition, longitude, latitude, address, city, state, zipcode, isCustomLocation } = req.body;
 
     // Upload images to Cloudinary
     let images = [];
@@ -21,7 +21,7 @@ export const createItem = async (req, res) => {
       }
     }
 
-    const newItem = new Item({
+    const itemData = {
       owner: req.userId,
       title,
       description,
@@ -29,20 +29,26 @@ export const createItem = async (req, res) => {
       pricePerDay,
       condition,
       images,
-      location: {
+      isCustomLocation: isCustomLocation || false
+    };
+
+    // Only set location if custom location is provided
+    if (isCustomLocation && longitude !== undefined && latitude !== undefined) {
+      itemData.location = {
         type: 'Point',
         coordinates: [longitude, latitude],
         address,
         city,
         state,
         zipcode
-      }
-    });
+      };
+    }
 
+    const newItem = new Item(itemData);
     await newItem.save();
 
     // Populate owner details
-    await newItem.populate('owner', 'name email avatar rating');
+    await newItem.populate('owner', 'name email avatar rating location');
 
     res.status(201).json({
       message: 'Item created successfully',
@@ -105,7 +111,7 @@ export const getItemById = async (req, res) => {
 // Update item
 export const updateItem = async (req, res) => {
   try {
-    const { title, description, category, pricePerDay, condition, longitude, latitude, address, city, state, zipcode } = req.body;
+    const { title, description, category, pricePerDay, condition, longitude, latitude, address, city, state, zipcode, isCustomLocation } = req.body;
 
     const item = await Item.findById(req.params.id);
     if (!item) {
@@ -124,7 +130,33 @@ export const updateItem = async (req, res) => {
     if (pricePerDay) item.pricePerDay = pricePerDay;
     if (condition) item.condition = condition;
 
-    if (longitude !== undefined && latitude !== undefined) {
+    // Handle location changes
+    if (isCustomLocation !== undefined) {
+      item.isCustomLocation = isCustomLocation;
+      
+      if (isCustomLocation && longitude !== undefined && latitude !== undefined) {
+        item.location = {
+          type: 'Point',
+          coordinates: [longitude, latitude],
+          address,
+          city,
+          state,
+          zipcode
+        };
+      } else if (!isCustomLocation) {
+        // Reset location to inherit from owner (pre-save hook will handle this)
+        item.location = {
+          type: 'Point',
+          coordinates: null,
+          address: null,
+          city: null,
+          state: null,
+          zipcode: null
+        };
+      }
+    } else if (longitude !== undefined && latitude !== undefined) {
+      // If location is provided without isCustomLocation flag, treat as custom location
+      item.isCustomLocation = true;
       item.location = {
         type: 'Point',
         coordinates: [longitude, latitude],
@@ -144,7 +176,7 @@ export const updateItem = async (req, res) => {
     }
 
     await item.save();
-    await item.populate('owner', 'name email avatar rating');
+    await item.populate('owner', 'name email avatar rating location');
 
     res.json({
       message: 'Item updated successfully',
